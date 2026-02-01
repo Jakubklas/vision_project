@@ -22,16 +22,17 @@ class FaceDetector:
         base_options = mp.tasks.BaseOptions(model_asset_path=model_path)
         options = mp.tasks.vision.FaceDetectorOptions(
             base_options=base_options,
-            running_mode=mp.tasks.vision.RunningMode.IMAGE,
+            running_mode=mp.tasks.vision.RunningMode.VIDEO,
             min_detection_confidence=min_confidence
         )
         self.detector = mp.tasks.vision.FaceDetector.create_from_options(options)
 
-    def detect(self, frame: np.ndarray) -> Optional[FacePosition]:
+    def detect(self, frame: np.ndarray, timestamp_ms: int) -> Optional[FacePosition]:
         """Detect face in frame and return normalized position.
 
         Args:
             frame: Input frame in BGR format (OpenCV standard)
+            timestamp_ms: Frame timestamp in milliseconds (monotonically increasing)
 
         Returns:
             FacePosition with normalized coordinates if face detected,
@@ -46,8 +47,8 @@ class FaceDetector:
         # Create MediaPipe Image
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_frame)
 
-        # Detect faces
-        detection_result = self.detector.detect(mp_image)
+        # Detect faces for video (with timestamp for temporal tracking)
+        detection_result = self.detector.detect_for_video(mp_image, timestamp_ms)
 
         # Return None if no detections
         if not detection_result.detections:

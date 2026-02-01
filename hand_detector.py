@@ -21,7 +21,7 @@ class HandDetector:
         base_options = mp.tasks.BaseOptions(model_asset_path=model_path)
         options = mp.tasks.vision.GestureRecognizerOptions(
             base_options=base_options,
-            running_mode=mp.tasks.vision.RunningMode.IMAGE,
+            running_mode=mp.tasks.vision.RunningMode.VIDEO,
             num_hands=2,  # 2 hands is the max for MediaPipe
             min_hand_detection_confidence=min_confidence,
             min_hand_presence_confidence=min_confidence,
@@ -31,7 +31,7 @@ class HandDetector:
 
     @staticmethod
     def is_finger_extended_robust(hand: HandPosition, finger: str) -> bool:
-        """More robust finger extension detection.
+        """Finger extension detection.
 
         Accounts for:
         - Hand orientation
@@ -106,11 +106,12 @@ class HandDetector:
             "fingers": finger_states
         }
 
-    def detect(self, frame: np.ndarray) -> list[HandPosition]:
+    def detect(self, frame: np.ndarray, timestamp_ms: int) -> list[HandPosition]:
         """Detect all hands in frame and return normalized positions with gestures.
 
         Args:
             frame: Input frame in BGR format (OpenCV standard)
+            timestamp_ms: Frame timestamp in milliseconds (monotonically increasing)
 
         Returns:
             List of HandPosition objects with normalized coordinates and gestures.
@@ -125,8 +126,8 @@ class HandDetector:
         # Create MediaPipe Image
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_frame)
 
-        # Recognize gestures (this also detects hands)
-        recognition_result = self.recognizer.recognize(mp_image)
+        # Recognize gestures for video (with timestamp for temporal tracking)
+        recognition_result = self.recognizer.recognize_for_video(mp_image, timestamp_ms)
 
         # Return empty list if no hands detected
         if not recognition_result.hand_landmarks:

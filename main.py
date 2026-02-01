@@ -56,6 +56,9 @@ def main():
     fps_frame_count = 0
     fps_display = 0.0
 
+    # Timestamp tracking for VIDEO mode
+    video_start_time = time.time()
+
     try:
         while True:
             # Read frame from camera
@@ -64,8 +67,11 @@ def main():
                 print("Failed to read frame from camera")
                 break
 
+            # Calculate timestamp in milliseconds (relative to start)
+            timestamp_ms = int((time.time() - video_start_time) * 1000)
+
             # Detect hands (returns list of HandPosition objects)
-            hands = detector.detect(frame)
+            hands = detector.detect(frame, timestamp_ms)
 
             # Visualize hands with skeleton (no tracking errors)
             annotated = visualizer.draw_hands(frame, hands)
