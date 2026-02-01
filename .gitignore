@@ -1,0 +1,3 @@
+*.tflite
+/.claude
+/__pycache__
