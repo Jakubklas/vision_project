@@ -22,7 +22,7 @@ class HandDetector:
         options = mp.tasks.vision.GestureRecognizerOptions(
             base_options=base_options,
             running_mode=mp.tasks.vision.RunningMode.IMAGE,
-            num_hands=2,  # Detect up to 2 hands simultaneously (MediaPipe max)
+            num_hands=2,  # 2 hands is the max for MediaPipe
             min_hand_detection_confidence=min_confidence,
             min_hand_presence_confidence=min_confidence,
             min_tracking_confidence=min_confidence
@@ -62,6 +62,9 @@ class HandDetector:
             hand_landmarks = recognition_result.hand_landmarks[hand_idx]
             handedness = recognition_result.handedness[hand_idx][0].category_name  # "Left" or "Right"
 
+            # Extract landmarks as simple tuples (x, y) for visualization
+            landmarks = [(lm.x, lm.y) for lm in hand_landmarks]
+
             # Get gesture (if recognized)
             gesture = "None"
             gesture_confidence = 0.0
@@ -97,7 +100,8 @@ class HandDetector:
                 confidence=hand_confidence,
                 handedness=handedness,
                 gesture=gesture,
-                gesture_confidence=gesture_confidence
+                gesture_confidence=gesture_confidence,
+                landmarks=landmarks
             ))
 
         return detected_hands

@@ -4,6 +4,17 @@ from typing import Optional
 from models import FacePosition, HandPosition, TrackingError
 
 
+# MediaPipe hand landmark connection topology
+HAND_CONNECTIONS = [
+    (0, 1), (1, 5), (9, 13), (13, 17), (5, 9), (0, 17),  # Palm
+    (1, 2), (2, 3), (3, 4),      # Thumb
+    (5, 6), (6, 7), (7, 8),      # Index finger
+    (9, 10), (10, 11), (11, 12), # Middle finger
+    (13, 14), (14, 15), (15, 16),# Ring finger
+    (17, 18), (18, 19), (19, 20) # Pinky
+]
+
+
 class Visualizer:
     """Draws debug overlay on frames for face tracking visualization."""
 
@@ -262,35 +273,35 @@ class Visualizer:
         hands: list[HandPosition],
         tracking_errors: Optional[list[TrackingError]] = None
     ) -> np.ndarray:
-        """Draw debug overlay for hand detection and gestures.
+        """Draw debug overlay for hand detection with skeleton visualization.
 
         Args:
             frame: Input frame in BGR format
-            hands: List of detected hand positions
-            tracking_errors: Optional list of tracking errors for each hand
+            hands: List of detected hand positions with landmarks
+            tracking_errors: Optional (ignored - kept for backward compatibility)
 
         Returns:
-            Annotated frame with hand bounding boxes and gesture labels
+            Annotated frame with hand skeletons and gesture labels
         """
         # Create copy to avoid modifying original
         annotated = frame.copy()
         height, width = frame.shape[:2]
 
-        # Draw target position (center crosshair)
-        self._draw_target(annotated, width, height)
-
         if not hands:
             # No hands detected - show message
             self._draw_no_hands_message(annotated)
         else:
-            # Draw each detected hand
-            for idx, hand in enumerate(hands):
-                self._draw_hand_box(annotated, hand, width, height)
-                self._draw_hand_center(annotated, hand, width, height)
-
-                # Draw error vector if provided
-                if tracking_errors and idx < len(tracking_errors):
-                    self._draw_error_vector_hand(annotated, hand, width, height)
+            # Draw each detected hand with skeleton visualization
+            for hand in hands:
+                if hand.landmarks:
+                    # Draw visualization layers (bottom to top)
+                    self._draw_hand_hull(annotated, hand, width, height)
+                    self._draw_hand_skeleton(annotated, hand, width, height)
+                    self._draw_hand_landmarks(annotated, hand, width, height)
+                    self._draw_hand_gesture_label(annotated, hand, width, height)
+                else:
+                    # Fallback to bounding box if no landmarks available
+                    self._draw_hand_box(annotated, hand, width, height)
 
         return annotated
 
@@ -370,63 +381,167 @@ class Visualizer:
             1
         )
 
-    def _draw_hand_center(
+    def _draw_hand_skeleton(
         self,
         frame: np.ndarray,
         hand: HandPosition,
         width: int,
         height: int
     ) -> None:
-        """Draw center point of detected hand.
+        """Draw skeleton lines connecting hand landmarks.
 
         Args:
             frame: Frame to draw on
-            hand: Hand position with normalized coordinates
+            hand: Hand position with landmarks
             width: Frame width
             height: Frame height
         """
-        center_x = int(hand.x * width)
-        center_y = int(hand.y * height)
+        if not hand.landmarks or len(hand.landmarks) != 21:
+            return
+
+        # Convert normalized landmarks to pixel coordinates
+        points = [
+            (int(x * width), int(y * height))
+            for x, y in hand.landmarks
+        ]
 
         # Choose color based on handedness
         color = (255, 0, 255) if hand.handedness == "Left" else (0, 255, 255)
 
-        cv2.circle(frame, (center_x, center_y), 5, color, -1)
+        # Draw connections
+        for start_idx, end_idx in HAND_CONNECTIONS:
+            start_point = points[start_idx]
+            end_point = points[end_idx]
+            cv2.line(frame, start_point, end_point, color, 2)
 
-    def _draw_error_vector_hand(
+    def _draw_hand_landmarks(
         self,
         frame: np.ndarray,
         hand: HandPosition,
         width: int,
         height: int
     ) -> None:
-        """Draw error vector from hand center to target.
+        """Draw circles at each hand landmark position.
 
         Args:
             frame: Frame to draw on
-            hand: Hand position with normalized coordinates
+            hand: Hand position with landmarks
             width: Frame width
             height: Frame height
         """
-        # Hand center in pixels
-        hand_x = int(hand.x * width)
-        hand_y = int(hand.y * height)
-
-        # Target center in pixels
-        target_x = width // 2
-        target_y = height // 2
+        if not hand.landmarks:
+            return
 
         # Choose color based on handedness
         color = (255, 0, 255) if hand.handedness == "Left" else (0, 255, 255)
 
-        # Draw arrowhead from hand to target
-        cv2.arrowedLine(
+        for x, y in hand.landmarks:
+            center = (int(x * width), int(y * height))
+            # Draw white border for visibility
+            cv2.circle(frame, center, 4, (255, 255, 255), -1)
+            # Draw colored center
+            cv2.circle(frame, center, 3, color, -1)
+
+    def _draw_hand_hull(
+        self,
+        frame: np.ndarray,
+        hand: HandPosition,
+        width: int,
+        height: int
+    ) -> None:
+        """Draw semi-transparent convex hull around hand landmarks.
+
+        Args:
+            frame: Frame to draw on
+            hand: Hand position with landmarks
+            width: Frame width
+            height: Frame height
+        """
+        if not hand.landmarks or len(hand.landmarks) < 3:
+            return
+
+        # Convert normalized landmarks to pixel coordinates
+        points = np.array([
+            [int(x * width), int(y * height)]
+            for x, y in hand.landmarks
+        ], dtype=np.int32)
+
+        # Compute convex hull
+        hull = cv2.convexHull(points)
+
+        # Choose color based on handedness
+        base_color = (255, 0, 255) if hand.handedness == "Left" else (0, 255, 255)
+
+        # Create overlay for transparency
+        overlay = frame.copy()
+        cv2.fillConvexPoly(overlay, hull, base_color)
+
+        # Blend with original frame (alpha = 0.3)
+        cv2.addWeighted(overlay, 0.3, frame, 0.7, 0, frame)
+
+    def _draw_hand_gesture_label(
+        self,
+        frame: np.ndarray,
+        hand: HandPosition,
+        width: int,
+        height: int
+    ) -> None:
+        """Draw gesture label above hand.
+
+        Args:
+            frame: Frame to draw on
+            hand: Hand position with landmarks
+            width: Frame width
+            height: Frame height
+        """
+        # Calculate label position (above hand bounding box)
+        x_min = int((hand.x - hand.width / 2) * width)
+        y_min = int((hand.y - hand.height / 2) * height)
+
+        # Choose color based on handedness
+        color = (255, 0, 255) if hand.handedness == "Left" else (0, 255, 255)
+
+        # Create label text
+        label = f"{hand.gesture} ({hand.gesture_confidence:.2f})"
+
+        font = cv2.FONT_HERSHEY_SIMPLEX
+        font_scale = 0.6
+        thickness = 2
+
+        # Get text size for background
+        text_size = cv2.getTextSize(label, font, font_scale, thickness)[0]
+
+        # Draw black background
+        cv2.rectangle(
             frame,
-            (hand_x, hand_y),
-            (target_x, target_y),
+            (x_min, y_min - text_size[1] - 10),
+            (x_min + text_size[0] + 5, y_min),
+            (0, 0, 0),
+            -1
+        )
+
+        # Draw gesture text
+        cv2.putText(
+            frame,
+            label,
+            (x_min + 2, y_min - 5),
+            font,
+            font_scale,
             color,
-            2,
-            tipLength=0.2
+            thickness
+        )
+
+        # Draw handedness label below hand
+        hand_label = hand.handedness
+        hand_y = int((hand.y + hand.height / 2) * height) + 20
+        cv2.putText(
+            frame,
+            hand_label,
+            (x_min + 2, hand_y),
+            font,
+            0.5,
+            color,
+            1
         )
 
     def _draw_no_hands_message(self, frame: np.ndarray) -> None:

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Hand Gesture Tracking System - Main Application
 
@@ -68,20 +67,8 @@ def main():
             # Detect hands (returns list of HandPosition objects)
             hands = detector.detect(frame)
 
-            # Process hand detections
-            tracking_errors = []
-            if hands:
-                # Calculate tracking error for each hand
-                for hand in hands:
-                    error = tracker.calculate_error(hand)
-                    tracking_errors.append(error)
-
-                    # Send to controller (process first hand for now)
-                    if hand == hands[0]:
-                        controller.process_error(error)
-
-            # Visualize hands with gestures
-            annotated = visualizer.draw_hands(frame, hands, tracking_errors)
+            # Visualize hands with skeleton (no tracking errors)
+            annotated = visualizer.draw_hands(frame, hands)
 
             # Calculate FPS
             fps_frame_count += 1

@@ -33,12 +33,14 @@ class HandPosition:
     handedness: str    # "Left" or "Right"
     gesture: str       # recognized gesture name (e.g., "Thumbs_Up", "Open_Palm")
     gesture_confidence: float  # gesture recognition confidence (0-1)
+    landmarks: list[tuple[float, float]] = None  # 21 hand landmarks (x, y) normalized 0-1s
 
     def __repr__(self) -> str:
+        lm_info = f", landmarks={len(self.landmarks)}" if self.landmarks else ""
         return (f"HandPosition(x={self.x:.3f}, y={self.y:.3f}, "
                 f"w={self.width:.3f}, h={self.height:.3f}, "
                 f"hand={self.handedness}, gesture={self.gesture}, "
-                f"conf={self.confidence:.2f})")
+                f"conf={self.confidence:.2f}{lm_info})")
 
 
 @dataclass
