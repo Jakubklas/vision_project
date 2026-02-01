@@ -30,7 +30,7 @@ CAPTURE → DETECTOR → ERROR CALCULATOR → CONTROLLER → VISUALIZER
 |--------|---------------|
 | `models.py` | Data classes (FacePosition, TrackingError) |
 | `capture.py` | Camera initialization and frame capture |
-| `detector.py` | Face detection using MediaPipe |
+| `face_detector.py` | Face detection using MediaPipe |
 | `tracker.py` | Error calculation from target position |
 | `controller.py` | Abstract controller interface + DebugController |
 | `visualizer.py` | Debug overlay rendering |
@@ -151,7 +151,7 @@ vibe_hard/
 ├── requirements.txt   # Dependencies
 ├── models.py         # Data classes
 ├── capture.py        # Camera handling
-├── detector.py       # Face detection
+├── face_detector.py  # Face detection
 ├── tracker.py        # Error calculation
 ├── controller.py     # Controller abstraction
 ├── visualizer.py     # Debug visualization

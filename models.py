@@ -20,6 +20,28 @@ class FacePosition:
 
 
 @dataclass
+class HandPosition:
+    """Represents a detected hand position with normalized coordinates.
+
+    All coordinates are normalized to 0-1 range for resolution independence.
+    """
+    x: float      # center x, normalized 0-1
+    y: float      # center y, normalized 0-1
+    width: float  # bounding box width, normalized
+    height: float # bounding box height, normalized
+    confidence: float  # detection confidence score (0-1)
+    handedness: str    # "Left" or "Right"
+    gesture: str       # recognized gesture name (e.g., "Thumbs_Up", "Open_Palm")
+    gesture_confidence: float  # gesture recognition confidence (0-1)
+
+    def __repr__(self) -> str:
+        return (f"HandPosition(x={self.x:.3f}, y={self.y:.3f}, "
+                f"w={self.width:.3f}, h={self.height:.3f}, "
+                f"hand={self.handedness}, gesture={self.gesture}, "
+                f"conf={self.confidence:.2f})")
+
+
+@dataclass
 class TrackingError:
     """Represents the tracking error from target position.
 

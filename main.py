@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Face Tracking System - Main Application
+Hand Gesture Tracking System - Main Application
 
-This application uses OpenCV and MediaPipe to track face position and
-calculate tracking errors from a target position (center of frame).
+This application uses OpenCV and MediaPipe to detect hands, recognize gestures,
+and calculate tracking errors from a target position (center of frame).
 
 Press 'q' to quit.
 """
@@ -11,7 +11,7 @@ Press 'q' to quit.
 import cv2
 import time
 from capture import CameraCapture
-from detector import FaceDetector
+from hand_detector import HandDetector
 from tracker import ErrorCalculator
 from controller import DebugController
 from visualizer import Visualizer
@@ -19,13 +19,13 @@ from visualizer import Visualizer
 
 def main():
     """Main application loop."""
-    print("Face Tracking System")
+    print("Hand Gesture Tracking System")
     print("=" * 50)
     print("Initializing components...")
 
     # Initialize components
     try:
-        camera = CameraCapture(width=640, height=480)
+        camera = CameraCapture(width=640, height=480, camera_index=1)
         print(f"Camera initialized: {camera.width}x{camera.height}")
     except RuntimeError as e:
         print(f"Error: {e}")
@@ -35,8 +35,8 @@ def main():
         print("  3. No other application is using the camera")
         return
 
-    detector = FaceDetector(min_confidence=0.5)
-    print("Face detector initialized (short-range model)")
+    detector = HandDetector(min_confidence=0.5)
+    print("Hand detector initialized with gesture recognition")
 
     tracker = ErrorCalculator(target_x=0.5, target_y=0.5)
     print("Error calculator initialized (target: center)")
@@ -48,7 +48,7 @@ def main():
     print("Visualizer initialized")
 
     print("\n" + "=" * 50)
-    print("Starting face tracking...")
+    print("Starting hand gesture tracking...")
     print("Press 'q' to quit")
     print("=" * 50 + "\n")
 
@@ -65,22 +65,23 @@ def main():
                 print("Failed to read frame from camera")
                 break
 
-            # Detect face
-            face = detector.detect(frame)
+            # Detect hands (returns list of HandPosition objects)
+            hands = detector.detect(frame)
 
-            # Process face detection
-            if face is not None:
-                # Calculate tracking error
-                error = tracker.calculate_error(face)
+            # Process hand detections
+            tracking_errors = []
+            if hands:
+                # Calculate tracking error for each hand
+                for hand in hands:
+                    error = tracker.calculate_error(hand)
+                    tracking_errors.append(error)
 
-                # Send to controller
-                controller.process_error(error)
+                    # Send to controller (process first hand for now)
+                    if hand == hands[0]:
+                        controller.process_error(error)
 
-                # Visualize
-                annotated = visualizer.draw(frame, face, error)
-            else:
-                # No face detected
-                annotated = visualizer.draw(frame, None, None)
+            # Visualize hands with gestures
+            annotated = visualizer.draw_hands(frame, hands, tracking_errors)
 
             # Calculate FPS
             fps_frame_count += 1
@@ -102,7 +103,7 @@ def main():
             )
 
             # Display frame
-            cv2.imshow('Face Tracking System', annotated)
+            cv2.imshow('Hand Gesture Tracking', annotated)
 
             # Check for exit key ('q')
             if cv2.waitKey(1) & 0xFF == ord('q'):
