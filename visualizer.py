@@ -381,6 +381,18 @@ class Visualizer:
             1
         )
 
+        # Draw finger count label below handedness
+        finger_label = f"Showing: {hand.finger_count}"
+        cv2.putText(
+            frame,
+            finger_label,
+            (x_min + 2, y_max + 40),
+            font,
+            0.5,
+            color,
+            1
+        )
+
     def _draw_hand_skeleton(
         self,
         frame: np.ndarray,
@@ -538,6 +550,19 @@ class Visualizer:
             frame,
             hand_label,
             (x_min + 2, hand_y),
+            font,
+            0.5,
+            color,
+            1
+        )
+
+        # Draw finger count label below handedness
+        finger_label = f"Showing: {hand.finger_count}"
+        finger_y = hand_y + 20
+        cv2.putText(
+            frame,
+            finger_label,
+            (x_min + 2, finger_y),
             font,
             0.5,
             color,

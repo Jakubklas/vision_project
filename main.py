@@ -24,7 +24,7 @@ def main():
 
     # Initialize components
     try:
-        camera = CameraCapture(width=640, height=480, camera_index=1)
+        camera = CameraCapture(width=640, height=480, camera_index=0)
         print(f"Camera initialized: {camera.width}x{camera.height}")
     except RuntimeError as e:
         print(f"Error: {e}")

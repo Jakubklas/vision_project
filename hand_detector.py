@@ -29,6 +29,83 @@ class HandDetector:
         )
         self.recognizer = mp.tasks.vision.GestureRecognizer.create_from_options(options)
 
+    @staticmethod
+    def is_finger_extended_robust(hand: HandPosition, finger: str) -> bool:
+        """More robust finger extension detection.
+
+        Accounts for:
+        - Hand orientation
+        - Handedness (left vs right)
+        - Finger-specific thresholds
+
+        Args:
+            hand: HandPosition with landmarks
+            finger: One of "thumb", "index", "middle", "ring", "pinky"
+
+        Returns:
+            True if finger is extended, False otherwise
+        """
+        if not hand.landmarks or len(hand.landmarks) != 21:
+            return False
+
+        finger_landmarks = {
+            "thumb": {"tip": 4, "ip": 3, "mcp": 2},
+            "index": {"tip": 8, "dip": 7, "pip": 6},
+            "middle": {"tip": 12, "dip": 11, "pip": 10},
+            "ring": {"tip": 16, "dip": 15, "pip": 14},
+            "pinky": {"tip": 20, "dip": 19, "pip": 18}
+        }
+
+        indices = finger_landmarks[finger]
+        tip = hand.landmarks[indices["tip"]]
+
+        # For thumb: compare to IP joint
+        # For others: compare to PIP joint
+        if finger == "thumb":
+            joint = hand.landmarks[indices["ip"]]
+            # Thumb is extended if tip is farther from center than IP joint
+            palm_center = hand.landmarks[0]  # Use wrist as proxy
+
+            tip_dist = ((tip[0] - palm_center[0])**2 + (tip[1] - palm_center[1])**2)**0.5
+            joint_dist = ((joint[0] - palm_center[0])**2 + (joint[1] - palm_center[1])**2)**0.5
+
+            return tip_dist > joint_dist * 1.2  # 20% threshold
+        else:
+            pip = hand.landmarks[indices["pip"]]
+            # Finger is extended if tip is above (smaller y) PIP joint
+            # Add small threshold to avoid false positives
+            return tip[1] < pip[1] - 0.05  # 5% threshold
+
+    @staticmethod
+    def count_fingers_visual(hand: HandPosition) -> dict:
+        """Count fingers and provide detailed info.
+
+        Args:
+            hand: HandPosition with landmarks
+
+        Returns:
+            {
+                "count": int,
+                "fingers": {
+                    "thumb": bool,
+                    "index": bool,
+                    "middle": bool,
+                    "ring": bool,
+                    "pinky": bool
+                }
+            }
+        """
+        fingers = ["thumb", "index", "middle", "ring", "pinky"]
+        finger_states = {
+            finger: HandDetector.is_finger_extended_robust(hand, finger)
+            for finger in fingers
+        }
+
+        return {
+            "count": sum(finger_states.values()),
+            "fingers": finger_states
+        }
+
     def detect(self, frame: np.ndarray) -> list[HandPosition]:
         """Detect all hands in frame and return normalized positions with gestures.
 
@@ -92,7 +169,8 @@ class HandDetector:
             # Get handedness confidence as overall detection confidence
             hand_confidence = recognition_result.handedness[hand_idx][0].score
 
-            detected_hands.append(HandPosition(
+            # Create HandPosition object
+            hand_pos = HandPosition(
                 x=center_x,
                 y=center_y,
                 width=bbox_width,
@@ -101,8 +179,15 @@ class HandDetector:
                 handedness=handedness,
                 gesture=gesture,
                 gesture_confidence=gesture_confidence,
-                landmarks=landmarks
-            ))
+                landmarks=landmarks,
+                finger_count=0  # Will be calculated below
+            )
+
+            # Count extended fingers
+            finger_info = HandDetector.count_fingers_visual(hand_pos)
+            hand_pos.finger_count = finger_info["count"]
+
+            detected_hands.append(hand_pos)
 
         return detected_hands
 

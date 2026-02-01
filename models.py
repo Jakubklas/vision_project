@@ -34,6 +34,7 @@ class HandPosition:
     gesture: str       # recognized gesture name (e.g., "Thumbs_Up", "Open_Palm")
     gesture_confidence: float  # gesture recognition confidence (0-1)
     landmarks: list[tuple[float, float]] = None  # 21 hand landmarks (x, y) normalized 0-1s
+    finger_count: int = 0  # number of extended fingers (0-5)
 
     def __repr__(self) -> str:
         lm_info = f", landmarks={len(self.landmarks)}" if self.landmarks else ""
